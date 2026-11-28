@@ -1,3 +1,4 @@
+import asyncio
 import math
 import sqlite3
 from datetime import datetime, timezone, timedelta
@@ -7,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-app = FastAPI(title="Antalya Pro Dispatch Network v3.0")
+app = FastAPI(title="Antalya Pro Dispatch Network v3.1")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 TR_TZ = timezone(timedelta(hours=3))
@@ -56,7 +57,7 @@ class TripIn(BaseModel):
     zone: str = "Genel"
 
 class ReportIn(BaseModel):
-    report_type: str  # "DEMAND" veya "ALERT"
+    report_type: str
     zone_name: str
     lat: float
     lon: float
@@ -70,6 +71,25 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return round(2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a)) * 1.25, 1)
 
+async def fetch_single_weather(client: httpx.AsyncClient, r: dict, now_hour: int):
+    try:
+        u = f"https://api.open-meteo.com/v1/forecast?latitude={r['lat']}&longitude={r['lon']}&current=temperature_2m,rain&hourly=precipitation_probability&forecast_days=1"
+        resp = await client.get(u)
+        d = resp.json()
+        temp = d.get("current", {}).get("temperature_2m", "--")
+        rain_mm = d.get("current", {}).get("rain", 0) or 0
+        probs = d.get("hourly", {}).get("precipitation_probability", [])
+        prob = probs[now_hour] if now_hour < len(probs) else 0
+        next_prob = probs[min(now_hour + 1, len(probs) - 1)] if probs else 0
+        return {
+            "region": r["name"],
+            "temp": temp,
+            "prob": max(prob, next_prob),
+            "is_raining": rain_mm > 0 or max(prob, next_prob) >= 40
+        }
+    except Exception:
+        return {"region": r["name"], "temp": "--", "prob": 0, "is_raining": False}
+
 async def fetch_live_weather():
     regions = [
         {"name": "Muratpaşa", "lat": 36.8841, "lon": 30.7056},
@@ -78,27 +98,12 @@ async def fetch_live_weather():
         {"name": "Kepez", "lat": 36.9242, "lon": 30.6644},
     ]
     now_hour = datetime.now(TR_TZ).hour
-    results = []
-    async with httpx.AsyncClient(timeout=5.0) as client:
-        for r in regions:
-            try:
-                u = f"https://api.open-meteo.com/v1/forecast?latitude={r['lat']}&longitude={r['lon']}&current=temperature_2m,rain&hourly=precipitation_probability&forecast_days=1"
-                resp = await client.get(u)
-                d = resp.json()
-                temp = d.get("current", {}).get("temperature_2m", "--")
-                rain_mm = d.get("current", {}).get("rain", 0) or 0
-                probs = d.get("hourly", {}).get("precipitation_probability", [])
-                prob = probs[now_hour] if now_hour < len(probs) else 0
-                next_prob = probs[min(now_hour + 1, len(probs) - 1)] if probs else 0
-                results.append({
-                    "region": r["name"],
-                    "temp": temp,
-                    "prob": max(prob, next_prob),
-                    "is_raining": rain_mm > 0 or max(prob, next_prob) >= 40
-                })
-            except Exception:
-                results.append({"region": r["name"], "temp": "--", "prob": 0, "is_raining": False})
-    return results
+    try:
+        async with httpx.AsyncClient(timeout=2.5) as client:
+            tasks = [fetch_single_weather(client, r, now_hour) for r in regions]
+            return await asyncio.gather(*tasks)
+    except Exception:
+        return [{"region": r["name"], "temp": "--", "prob": 0, "is_raining": False} for r in regions]
 
 @app.get("/")
 async def root():
@@ -131,18 +136,28 @@ async def live_radar(
     weather = await fetch_live_weather()
     rain_active = any(w["is_raining"] for w in weather)
 
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    # Son 25 dakikadaki canlı sürücü bildirimlerini çek
-    c.execute("SELECT id, created_at, report_type, zone_name, lat, lon, note FROM live_reports WHERE created_at >= ? ORDER BY id DESC", (cutoff,))
-    active_reports = [
-        {"id": r[0], "time": r[1][11:16], "type": r[2], "zone": r[3], "lat": r[4], "lon": r[5], "note": r[6]}
-        for r in c.fetchall()
-    ]
+    active_reports = []
+    zone_stats = {}
+    trip_count, gross_tl, recent_trips = 0, 0.0, []
+    today_str = now.strftime("%Y-%m-%d")
 
-    c.execute("SELECT zone, COUNT(*), COALESCE(SUM(amount), 0) FROM trips GROUP BY zone")
-    zone_stats = {row[0]: (row[1], row[2]) for row in c.fetchall()}
-    conn.close()
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        c = conn.cursor()
+        c.execute("SELECT id, created_at, report_type, zone_name, lat, lon, note FROM live_reports WHERE created_at >= ? ORDER BY id DESC", (cutoff,))
+        active_reports = [
+            {"id": r[0], "time": r[1][11:16], "type": r[2], "zone": r[3], "lat": r[4], "lon": r[5], "note": r[6]}
+            for r in c.fetchall()
+        ]
+        c.execute("SELECT zone, COUNT(*), COALESCE(SUM(amount), 0) FROM trips GROUP BY zone")
+        zone_stats = {row[0]: (row[1], row[2]) for row in c.fetchall()}
+        c.execute("SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM trips WHERE ts LIKE ?", (f"{today_str}%",))
+        trip_count, gross_tl = c.fetchone()
+        c.execute("SELECT id, ts, amount, zone FROM trips WHERE ts LIKE ? ORDER BY id DESC LIMIT 10", (f"{today_str}%",))
+        recent_trips = [{"id": r[0], "time": r[1][11:16], "amount": r[2], "zone": r[3]} for r in c.fetchall()]
+        conn.close()
+    except Exception:
+        init_db()
 
     scored_spots = []
     for spot in HOTSPOTS:
@@ -163,7 +178,6 @@ async def live_radar(
         if rain_active:
             score += 18
 
-        # Canlı sürücü ağı talep bildirimi bonusu (+16 puan)
         live_demand_hits = [rep for rep in active_reports if rep["type"] == "DEMAND" and rep["zone"] == spot["name"]]
         if live_demand_hits:
             score += min(22, len(live_demand_hits) * 14)
@@ -198,15 +212,6 @@ async def live_radar(
     if rain_active:
         reasons.append("Yağış etkisiyle talep yükseldi.")
     reasons.append(f"400m tampon cebe ({best['dist_km']} km / ~{best['fuel_cost_tl']} TL yakıt) yerleş.")
-
-    today_str = now.strftime("%Y-%m-%d")
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    c.execute("SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM trips WHERE ts LIKE ?", (f"{today_str}%",))
-    trip_count, gross_tl = c.fetchone()
-    c.execute("SELECT id, ts, amount, zone FROM trips WHERE ts LIKE ? ORDER BY id DESC LIMIT 10", (f"{today_str}%",))
-    recent_trips = [{"id": r[0], "time": r[1][11:16], "amount": r[2], "zone": r[3]} for r in c.fetchall()]
-    conn.close()
 
     return {
         "timestamp": now.strftime("%H:%M:%S"),
