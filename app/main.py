@@ -9,12 +9,15 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-app = FastAPI(title="Antalya Pro Dispatch Network v4.0")
+app = FastAPI(title="Antalya Pro Dispatch AI Network v5.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 TR_TZ = timezone(timedelta(hours=3))
 DB_PATH = "radar_finance.db"
 TOMTOM_KEY = os.getenv("TOMTOM_API_KEY", "").strip()
+GEMINI_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+
+AI_CACHE = {"ts": None, "briefing": ""}
 
 def init_db():
     conn = sqlite3.connect(DB_PATH)
@@ -126,6 +129,49 @@ async def gather_live_intel():
         fallback_w = [{"region": r["name"], "temp": "--", "prob": 0, "is_raining": False} for r in regions]
         return fallback_w, {}
 
+async def get_ai_dispatch_briefing(now: datetime, top_spots: list, weather: list, active_reports: list) -> str:
+    # 10 dakikada bir AI brifingini tazeler
+    if AI_CACHE["ts"] and (now - AI_CACHE["ts"]).total_seconds() < 600 and AI_CACHE["briefing"]:
+        return AI_CACHE["briefing"]
+
+    days_tr = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+    day_name = days_tr[now.weekday()]
+    time_str = now.strftime("%H:%M")
+    top_summary = ", ".join([f"{s['name']} ({s['score']} puan, trafik %{s['congestion_pct']})" for s in top_spots[:3]])
+    rain_regions = [w["region"] for w in weather if w["is_raining"]]
+    rain_txt = f"Yağış riski: {', '.join(rain_regions)}" if rain_regions else "Hava açık"
+
+    if GEMINI_KEY:
+        prompt = (
+            f"Sen Antalya şehir içi yolcu taşımacılığı yapan sürücülere anlık yönlendirme veren baş dispeçersin. "
+            f"Şu an günlerden {day_name}, saat {time_str}. En yüksek skorlu 3 nokta: {top_summary}. "
+            f"Hava durumu: {rain_txt}. Sahadan gelen canlı sürücü bildirimi sayısı: {len(active_reports)}. "
+            f"Sürücülere tam şu dakika hangi bölgede, ana caddeye girmeden hangi ara sokak/tampon cepte beklemeleri gerektiğini "
+            f"ve bir sonraki 1 saatte yolcu akışının nereye kayacağını 2 kısa, net, doğrudan cümleyle söyle. Başlık veya selamlama kullanma."
+        )
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_KEY}"
+            async with httpx.AsyncClient(timeout=4.0) as client:
+                resp = await client.post(url, json={"contents": [{"parts": [{"text": prompt}]}]})
+                if resp.status_code == 200:
+                    ans = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+                    AI_CACHE["ts"] = now
+                    AI_CACHE["briefing"] = ans
+                    return ans
+        except Exception:
+            pass
+
+    # API anahtarı yoksa çalışan yerel zekâ özeti
+    best = top_spots[0]
+    second = top_spots[1]
+    fallback = (
+        f"{day_name} {time_str} itibarıyla en güçlü akış {best['name']} ({best['score']} puan) çevresinde; "
+        f"ana kapı yoğunluğuna girmeden 400m tampon cepte bekle, 15 dk içinde çağrı düşmezse {second['name']} hattına kay."
+    )
+    AI_CACHE["ts"] = now
+    AI_CACHE["briefing"] = fallback
+    return fallback
+
 @app.get("/")
 async def root():
     return FileResponse("app/static/index.html")
@@ -133,7 +179,7 @@ async def root():
 @app.get("/manifest.json")
 async def manifest():
     return JSONResponse({
-        "name": "Antalya Pro Dispatch Network",
+        "name": "Antalya Pro Dispatch AI",
         "short_name": "AntalyaRadar",
         "start_url": "/",
         "display": "standalone",
@@ -233,21 +279,13 @@ async def live_radar(
     scored_spots.sort(key=lambda x: x["score"], reverse=True)
     best = scored_spots[0]
     second = scored_spots[1]
-
-    reasons = []
-    if best["congestion_pct"] >= 30:
-        reasons.append(f"Bölgede canlı trafik sıkışıklığı %{best['congestion_pct']} seviyesinde; toplu taşıma gecikmesi talep yaratıyor.")
-    if best["live_signals"] > 0:
-        reasons.append(f"Sahadaki sürücülerden {best['live_signals']} canlı talep sinyali var.")
-    if rain_active:
-        reasons.append("Yağış etkisiyle talep yükseldi.")
-    reasons.append(f"Kalabalığa girmeden 400m tampon cebe ({best['dist_km']} km / ~{best['fuel_cost_tl']} TL yakıt) yerleş.")
+    ai_briefing = await get_ai_dispatch_briefing(now, scored_spots, weather, active_reports)
 
     return {
         "timestamp": now.strftime("%H:%M:%S"),
         "best_target": best,
         "backup_target": second,
-        "reason": " ".join(reasons),
+        "ai_briefing": ai_briefing,
         "all_spots": scored_spots,
         "weather": weather,
         "active_reports": active_reports,
