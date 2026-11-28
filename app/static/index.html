@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.json">
-<title>ANTALYA PRO DISPATCH NETWORK</title>
+<title>ANTALYA PRO DISPATCH AI</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -32,8 +32,9 @@
   .badge-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
   .badge{background:var(--darkred);color:#FCA5A5;font-size:11px;font-weight:800;padding:4px 10px;border-radius:99px}
   .idle-pill{background:#18181D;border:1px solid #3F3F46;color:#FBBF24;font-size:11px;font-weight:800;padding:4px 9px;border-radius:99px}
-  .hero h1{font-size:20px;line-height:1.25;margin-bottom:6px}
-  .hero p{font-size:13px;color:#D4D4D8;line-height:1.4;margin-bottom:12px}
+  .hero h1{font-size:20px;line-height:1.25;margin-bottom:8px}
+  .ai-box{background:rgba(9,9,11,.75);border-left:3px solid #EF4444;padding:10px 12px;border-radius:8px;font-size:13px;color:#E4E4E7;line-height:1.45;margin-bottom:12px}
+  .ai-tag{font-size:10px;font-weight:900;color:#FCA5A5;letter-spacing:.8px;display:block;margin-bottom:3px}
   .meta{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);border-top:1px solid #2A1212;padding-top:9px;margin-bottom:10px}
   #map{height:245px;width:100%;border-radius:14px;border:1px solid var(--border);margin-bottom:10px;z-index:1;background:#0D0D11}
   .leaflet-tile-pane{filter:invert(92%) hue-rotate(180deg) brightness(95%) contrast(95%)}
@@ -58,7 +59,7 @@
 <body>
   <div class="topbar">
     <div>
-      <div class="brand"><span class="dot"></span> ANTALYA DISPATCH PRO</div>
+      <div class="brand"><span class="dot"></span> ANTALYA DISPATCH AI</div>
       <div class="clock" id="clock">--:--:--</div>
     </div>
     <div style="display:flex;gap:6px">
@@ -69,19 +70,22 @@
 
   <div class="tabs">
     <div class="tab active" onclick="switchTab('radar', this)">🎯 CANLI AĞ</div>
-    <div class="tab" onclick="switchTab('finance', this)">💰 KÂR & YAKIT</div>
+    <div class="tab" onclick="switchTab('finance', this)">💰 KÂR & ARAÇ</div>
     <div class="tab" onclick="switchTab('intel', this)">🌧️ HAVA & AKIŞ</div>
   </div>
 
-  <!-- SEKME 1: RADAR, HARİTA & CANLI SÜRÜCÜ AĞI -->
+  <!-- SEKME 1: RADAR, HARİTA & AI DİSPEÇ -->
   <div id="tab-radar" class="panel active">
     <div class="hero">
       <div class="badge-row">
         <span class="badge" id="scoreBadge">SKOR: --/100</span>
         <span class="idle-pill" id="idleBadge">⏱️ Bekleme: 15:00</span>
       </div>
-      <h1 id="targetTitle">Hedef Hesaplanıyor...</h1>
-      <p id="targetDesc">Canlı GPS, hava ve saha ağı sinyalleri birleştiriliyor.</p>
+      <h1 id="targetTitle">AI Radar Bağlanıyor...</h1>
+      <div class="ai-box">
+        <span class="ai-tag">🤖 CANLI AI DİSPEÇ ANALİZİ</span>
+        <span id="targetDesc">Trafik akışı, hava durumu ve saha sinyalleri analiz ediliyor...</span>
+      </div>
       <div class="meta">
         <span id="gpsInfo">📍 GPS Bekleniyor</span>
         <span id="costInfo">⛽ -- km • -- TL</span>
@@ -110,13 +114,31 @@
     </div>
   </div>
 
-  <!-- SEKME 2: KÂR & YAKIT MUHASEBESİ -->
+  <!-- SEKME 2: ÇOKLU ARAÇ SEÇİMİ & KÂR MUHASEBESİ -->
   <div id="tab-finance" class="panel">
     <div class="kpi-grid">
       <div class="kpi"><b>BUGÜN BRÜT HASILAT</b><span id="kpiGross" style="color:#6EE7B7">0 TL</span></div>
       <div class="kpi"><b>GPS YAKIT GİDERİ</b><span id="kpiFuel" style="color:#F87171">0 TL</span></div>
       <div class="kpi"><b>NET CEBE KALAN KÂR</b><span id="kpiNet" style="color:#fff">0 TL</span></div>
       <div class="kpi"><b>YOLCULUK / KAT EDİLEN KM</b><span id="kpiTrips">0 / 0 km</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>🚗 ARAÇ & YAKIT PROFİLİ SEÇ (KİŞİYE ÖZEL)</span></div>
+      <select id="vehiclePreset" onchange="applyVehiclePreset()">
+        <option value="8.0|90">BMW 520d (Dizel • 8.0 L/100km)</option>
+        <option value="5.6|90">Fiat Egea 1.3 / 1.6 Multijet (Dizel • 5.6 L)</option>
+        <option value="5.2|90">Renault Clio / Megane 1.5 dCi (Dizel • 5.2 L)</option>
+        <option value="8.5|38">Toyota Corolla / Egea 1.4-1.6 (LPG • 8.5 L)</option>
+        <option value="7.2|88">Ekonomik Benzinli 1.0 - 1.4 (Benzin • 7.2 L)</option>
+        <option value="6.0|90">VW Passat / Jetta 1.6 TDI (Dizel • 6.0 L)</option>
+        <option value="custom">Özel Değer Gir (Manuel)</option>
+      </select>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div><div class="item-sub">Yakıt Litre Fiyatı (TL)</div><input id="fuelPrice" type="number" value="90" onchange="saveVehicleSettings()"></div>
+        <div><div class="item-sub">Ortalama Tüketim (L/100km)</div><input id="fuelCons" type="number" value="8.0" step="0.1" onchange="saveVehicleSettings()"></div>
+      </div>
+      <div class="item-sub" id="kmCostSummary" style="color:#FBBF24">1 km yakıt maliyeti: 7.20 TL</div>
     </div>
 
     <div class="card">
@@ -144,14 +166,6 @@
     </div>
 
     <div class="card">
-      <div class="card-title"><span>⚙️ ARAÇ YAKIT PARAMETRESİ (BMW 520d)</span></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <div><div class="item-sub">Dizel Litre (TL)</div><input id="fuelPrice" type="number" value="90" onchange="loadAll()"></div>
-        <div><div class="item-sub">Tüketim (L/100km)</div><input id="fuelCons" type="number" value="8.0" step="0.1" onchange="loadAll()"></div>
-      </div>
-    </div>
-
-    <div class="card">
       <div class="card-title"><span>🧾 BUGÜNKÜ KAYITLAR</span><button onclick="resetDay()" style="padding:3px 8px;font-size:11px">Sıfırla</button></div>
       <div id="tripList"></div>
     </div>
@@ -170,6 +184,39 @@ let userLat = 36.8841, userLon = 30.7056, lastTrackLat = null, lastTrackLon = nu
 let drivenKm = parseFloat(localStorage.getItem('drivenKm') || '0');
 let idleSeconds = 900;
 let targetLat = 36.8892, targetLon = 30.7068, backupTarget = null, currentBestName = 'MarkAntalya & Kazım Özalp';
+
+// Kayıtlı araç ayarlarını yükle
+if (localStorage.getItem('vehiclePreset')) {
+  document.getElementById('vehiclePreset').value = localStorage.getItem('vehiclePreset');
+  document.getElementById('fuelPrice').value = localStorage.getItem('fuelPrice') || '90';
+  document.getElementById('fuelCons').value = localStorage.getItem('fuelCons') || '8.0';
+}
+updateKmCostLabel();
+
+function applyVehiclePreset() {
+  const val = document.getElementById('vehiclePreset').value;
+  if (val !== 'custom') {
+    const [cons, price] = val.split('|');
+    document.getElementById('fuelCons').value = cons;
+    document.getElementById('fuelPrice').value = price;
+  }
+  saveVehicleSettings();
+}
+
+function saveVehicleSettings() {
+  localStorage.setItem('vehiclePreset', document.getElementById('vehiclePreset').value);
+  localStorage.setItem('fuelPrice', document.getElementById('fuelPrice').value);
+  localStorage.setItem('fuelCons', document.getElementById('fuelCons').value);
+  updateKmCostLabel();
+  loadAll();
+}
+
+function updateKmCostLabel() {
+  const fp = parseFloat(document.getElementById('fuelPrice').value || '90');
+  const fc = parseFloat(document.getElementById('fuelCons').value || '8.0');
+  const perKm = ((fc * fp) / 100).toFixed(2);
+  document.getElementById('kmCostSummary').innerText = `Seçili araç 1 km yakıt maliyeti: ${perKm} TL`;
+}
 
 const map = L.map('map', {zoomControl:false}).setView([userLat, userLon], 13);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OSM'}).addTo(map);
@@ -240,81 +287,87 @@ async function sendLiveSignal(type) {
 }
 
 async function loadAll() {
-  const fp = parseFloat(document.getElementById('fuelPrice').value || '90');
-  const fc = parseFloat(document.getElementById('fuelCons').value || '8.0');
-  const res = await fetch(`/api/live-radar?lat=${userLat}&lon=${userLon}&fuel_price=${fp}&consumption=${fc}`);
-  const data = await res.json();
+  try {
+    const fp = parseFloat(document.getElementById('fuelPrice').value || '90');
+    const fc = parseFloat(document.getElementById('fuelCons').value || '8.0');
+    const res = await fetch(`/api/live-radar?lat=${userLat}&lon=${userLon}&fuel_price=${fp}&consumption=${fc}`);
+    if (!res.ok) throw new Error('Sunucu uyanıyor');
+    const data = await res.json();
 
-  const best = data.best_target;
-  backupTarget = data.backup_target;
-  currentBestName = best.name;
-  document.getElementById('scoreBadge').innerText = `EN YÜKSEK FIRSAT • SKOR: ${best.score}/100`;
-  document.getElementById('targetTitle').innerText = best.name;
-  document.getElementById('targetDesc').innerText = data.reason;
-  document.getElementById('costInfo').innerText = `⛽ ${best.dist_km} km • ~${best.fuel_cost_tl} TL`;
-  targetLat = best.buffer_lat;
-  targetLon = best.buffer_lon;
+    const best = data.best_target;
+    backupTarget = data.backup_target;
+    currentBestName = best.name;
+    document.getElementById('scoreBadge').innerText = `EN YÜKSEK FIRSAT • SKOR: ${best.score}/100`;
+    document.getElementById('targetTitle').innerText = best.name;
+    document.getElementById('targetDesc').innerText = data.ai_briefing;
+    document.getElementById('costInfo').innerText = `⛽ ${best.dist_km} km • ~${best.fuel_cost_tl} TL`;
+    targetLat = best.buffer_lat;
+    targetLon = best.buffer_lon;
 
-  mapLayers.clearLayers();
-  data.all_spots.forEach((s, idx) => {
-    const color = s.score >= 85 ? '#EF4444' : (s.score >= 75 ? '#F59E0B' : '#10B981');
-    L.circle([s.lat, s.lon], {radius: 500, color: color, fillColor: color, fillOpacity: 0.25, weight: 1.5}).addTo(mapLayers);
-    L.circle([s.buffer_lat, s.buffer_lon], {radius: 170, color: '#10B981', fillColor: '#10B981', fillOpacity: 0.18, dashArray: '5,5', weight: 2})
-      .bindPopup(`<b>${idx+1}. ${s.name}</b><br>Tampon Bekleme Cebi<br>Skor: ${s.score}/100`).addTo(mapLayers);
-  });
-
-  // Canlı sürücü bildirimlerini haritaya ve listeye işle
-  const reps = data.active_reports || [];
-  const feedCard = document.getElementById('liveFeedCard');
-  if (reps.length > 0) {
-    feedCard.style.display = 'block';
-    document.getElementById('liveFeedList').innerHTML = reps.map(r => `
-      <div class="item" onclick="openNav(${r.lat}, ${r.lon})">
-        <div>
-          <div class="item-main">${r.type === 'DEMAND' ? '🔥 Canlı Talep Sinyali' : '🚨 Saha Uyarısı'} • ${r.zone}</div>
-          <div class="item-sub">${r.note} (${r.time})</div>
-        </div>
-        <span class="pill ${r.type === 'DEMAND' ? 'pill-ok' : 'pill-hot'}">CANLI</span>
-      </div>`).join('');
-    reps.forEach(r => {
-      L.circleMarker([r.lat, r.lon], {
-        radius: 9,
-        color: r.type === 'DEMAND' ? '#10B981' : '#EF4444',
-        fillColor: r.type === 'DEMAND' ? '#10B981' : '#EF4444',
-        fillOpacity: 0.85
-      }).bindPopup(`<b>${r.type === 'DEMAND' ? '🔥 Yolcu Yoğunluğu' : '🚨 Uyarı'}</b><br>${r.time}`).addTo(mapLayers);
+    mapLayers.clearLayers();
+    data.all_spots.forEach((s, idx) => {
+      const color = s.score >= 85 ? '#EF4444' : (s.score >= 75 ? '#F59E0B' : '#10B981');
+      L.circle([s.lat, s.lon], {radius: 500, color: color, fillColor: color, fillOpacity: 0.25, weight: 1.5}).addTo(mapLayers);
+      L.circle([s.buffer_lat, s.buffer_lon], {radius: 170, color: '#10B981', fillColor: '#10B981', fillOpacity: 0.18, dashArray: '5,5', weight: 2})
+        .bindPopup(`<b>${idx+1}. ${s.name}</b><br>Tampon Bekleme Cebi<br>Skor: ${s.score}/100`).addTo(mapLayers);
     });
-  } else {
-    feedCard.style.display = 'none';
+
+    const reps = data.active_reports || [];
+    const feedCard = document.getElementById('liveFeedCard');
+    if (reps.length > 0) {
+      feedCard.style.display = 'block';
+      document.getElementById('liveFeedList').innerHTML = reps.map(r => `
+        <div class="item" onclick="openNav(${r.lat}, ${r.lon})">
+          <div>
+            <div class="item-main">${r.type === 'DEMAND' ? '🔥 Canlı Talep Sinyali' : '🚨 Saha Uyarısı'} • ${r.zone}</div>
+            <div class="item-sub">${r.note} (${r.time})</div>
+          </div>
+          <span class="pill ${r.type === 'DEMAND' ? 'pill-ok' : 'pill-hot'}">CANLI</span>
+        </div>`).join('');
+      reps.forEach(r => {
+        L.circleMarker([r.lat, r.lon], {
+          radius: 9,
+          color: r.type === 'DEMAND' ? '#10B981' : '#EF4444',
+          fillColor: r.type === 'DEMAND' ? '#10B981' : '#EF4444',
+          fillOpacity: 0.85
+        }).bindPopup(`<b>${r.type === 'DEMAND' ? '🔥 Yolcu Yoğunluğu' : '🚨 Uyarı'}</b><br>${r.time}`).addTo(mapLayers);
+      });
+    } else {
+      feedCard.style.display = 'none';
+    }
+
+    document.getElementById('spotList').innerHTML = data.all_spots.map((s, idx) => `
+      <div class="item" onclick="openNav(${s.buffer_lat}, ${s.buffer_lon})">
+        <div>
+          <div class="item-main">${idx+1}. ${s.name} ${s.live_signals > 0 ? '🔥' : ''}</div>
+          <div class="item-sub">${s.area} • Tampon Cep: ${s.dist_km} km (~${s.fuel_cost_tl} TL)</div>
+        </div>
+        <span class="pill ${s.score >= 85 ? 'pill-hot' : 'pill-ok'}">${s.score} PUAN</span>
+      </div>`).join('');
+
+    const fuelSpent = (drivenKm * fc / 100.0) * fp;
+    const gross = data.finance.gross_tl;
+    const net = gross - fuelSpent;
+    document.getElementById('kpiGross').innerText = `${gross.toFixed(0)} TL`;
+    document.getElementById('kpiFuel').innerText = `${fuelSpent.toFixed(0)} TL`;
+    document.getElementById('kpiNet').innerText = `${net.toFixed(0)} TL`;
+    document.getElementById('kpiNet').style.color = net >= 0 ? '#6EE7B7' : '#F87171';
+    document.getElementById('kpiTrips').innerText = `${data.finance.trip_count} İş / ${drivenKm.toFixed(1)} km`;
+
+    document.getElementById('tripList').innerHTML = data.finance.recent_trips.length
+      ? data.finance.recent_trips.map(t => `<div class="item"><div><div class="item-main">+${t.amount} TL • ${t.zone}</div><div class="item-sub">Saat: ${t.time}</div></div><span class="pill pill-ok">KAYITLI</span></div>`).join('')
+      : '<div class="item-sub">Bugün henüz yolculuk girilmedi.</div>';
+
+    document.getElementById('weatherGrid').innerHTML = data.weather.map(w => `
+      <div class="item" style="background:#18181D;padding:10px;border-radius:10px;border:1px solid #27272A">
+        <div><div class="item-main">${w.region}</div><div class="item-sub">Yağış: %${w.prob}</div></div>
+        <span style="font-weight:800;color:${w.is_raining ? '#F87171' : '#fff'}">${w.temp}°C</span>
+      </div>`).join('');
+  } catch (err) {
+    document.getElementById('targetTitle').innerText = 'Sunucu Bağlantısı Bekleniyor...';
+    document.getElementById('targetDesc').innerText = 'Sunucu uyandırılıyor, 4 saniye içinde otomatik tekrar bağlanacak.';
+    setTimeout(loadAll, 4000);
   }
-
-  document.getElementById('spotList').innerHTML = data.all_spots.map((s, idx) => `
-    <div class="item" onclick="openNav(${s.buffer_lat}, ${s.buffer_lon})">
-      <div>
-        <div class="item-main">${idx+1}. ${s.name} ${s.live_signals > 0 ? '🔥' : ''}</div>
-        <div class="item-sub">${s.area} • Tampon Cep: ${s.dist_km} km (~${s.fuel_cost_tl} TL)</div>
-      </div>
-      <span class="pill ${s.score >= 85 ? 'pill-hot' : 'pill-ok'}">${s.score} PUAN</span>
-    </div>`).join('');
-
-  const fuelSpent = (drivenKm * fc / 100.0) * fp;
-  const gross = data.finance.gross_tl;
-  const net = gross - fuelSpent;
-  document.getElementById('kpiGross').innerText = `${gross.toFixed(0)} TL`;
-  document.getElementById('kpiFuel').innerText = `${fuelSpent.toFixed(0)} TL`;
-  document.getElementById('kpiNet').innerText = `${net.toFixed(0)} TL`;
-  document.getElementById('kpiNet').style.color = net >= 0 ? '#6EE7B7' : '#F87171';
-  document.getElementById('kpiTrips').innerText = `${data.finance.trip_count} İş / ${drivenKm.toFixed(1)} km`;
-
-  document.getElementById('tripList').innerHTML = data.finance.recent_trips.length
-    ? data.finance.recent_trips.map(t => `<div class="item"><div><div class="item-main">+${t.amount} TL • ${t.zone}</div><div class="item-sub">Saat: ${t.time}</div></div><span class="pill pill-ok">KAYITLI</span></div>`).join('')
-    : '<div class="item-sub">Bugün henüz yolculuk girilmedi.</div>';
-
-  document.getElementById('weatherGrid').innerHTML = data.weather.map(w => `
-    <div class="item" style="background:#18181D;padding:10px;border-radius:10px;border:1px solid #27272A">
-      <div><div class="item-main">${w.region}</div><div class="item-sub">Yağış: %${w.prob}</div></div>
-      <span style="font-weight:800;color:${w.is_raining ? '#F87171' : '#fff'}">${w.temp}°C</span>
-    </div>`).join('');
 }
 
 async function quickTrip(amt) {
