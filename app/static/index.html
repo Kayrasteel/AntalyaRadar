@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#09090B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.json">
+<title>ANTALYA PRO DISPATCH NETWORK</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{--bg:#09090B;--card:#121216;--border:#27272A;--red:#DC2626;--darkred:#7F1D1D;--text:#F4F4F5;--muted:#A1A1AA;--green:#10B981;--amber:#F59E0B}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  body{background:var(--bg);color:var(--text);padding:12px;max-width:540px;margin:0 auto;padding-bottom:48px}
+  .topbar{display:flex;justify-content:space-between;align-items:center;padding:8px 4px 12px;border-bottom:1px solid var(--border);margin-bottom:12px}
+  .brand{font-size:17px;font-weight:900;letter-spacing:.8px;display:flex;align-items:center;gap:8px}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 10px var(--red);animation:pulse 1.5s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .clock{font-size:14px;font-weight:700;color:var(--red);font-variant-numeric:tabular-nums}
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+  .tab{background:#16161B;border:1px solid var(--border);color:var(--muted);padding:10px 6px;border-radius:10px;font-size:12px;font-weight:800;text-align:center;cursor:pointer}
+  .tab.active{background:linear-gradient(135deg,#7F1D1D,#B91C1C);color:#fff;border-color:#EF4444}
+  .panel{display:none}.panel.active{display:block}
+  button{background:#1C1C22;color:#fff;border:1px solid var(--border);border-radius:10px;padding:9px 12px;font-weight:700;font-size:13px;cursor:pointer}
+  button:active{transform:scale(.97)}
+  .btn-red{background:linear-gradient(135deg,#991B1B,#DC2626);border-color:#EF4444}
+  .btn-green{background:linear-gradient(135deg,#065F46,#059669);border-color:#10B981}
+  .btn-amber{background:linear-gradient(135deg,#92400E,#D97706);border-color:#F59E0B}
+  .hero{background:linear-gradient(145deg,#1F0707,#121216);border:1px solid #991B1B;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 8px 24px rgba(220,38,38,.18)}
+  .badge-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .badge{background:var(--darkred);color:#FCA5A5;font-size:11px;font-weight:800;padding:4px 10px;border-radius:99px}
+  .idle-pill{background:#18181D;border:1px solid #3F3F46;color:#FBBF24;font-size:11px;font-weight:800;padding:4px 9px;border-radius:99px}
+  .hero h1{font-size:20px;line-height:1.25;margin-bottom:6px}
+  .hero p{font-size:13px;color:#D4D4D8;line-height:1.4;margin-bottom:12px}
+  .meta{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);border-top:1px solid #2A1212;padding-top:9px;margin-bottom:10px}
+  #map{height:245px;width:100%;border-radius:14px;border:1px solid var(--border);margin-bottom:10px;z-index:1;background:#0D0D11}
+  .leaflet-tile-pane{filter:invert(92%) hue-rotate(180deg) brightness(95%) contrast(95%)}
+  .net-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px}
+  .card-title{font-size:12px;font-weight:800;letter-spacing:.6px;color:#FCA5A5;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+  .item{padding:10px 0;border-bottom:1px solid #1E1E24;display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer}
+  .item:last-child{border-bottom:none;padding-bottom:0}
+  .item-main{font-size:14px;font-weight:600}
+  .item-sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .pill{font-size:11px;font-weight:800;padding:5px 8px;border-radius:8px;background:#1F1F26;white-space:nowrap}
+  .pill-hot{background:#450A0A;color:#F87171;border:1px solid #991B1B}
+  .pill-ok{background:#064E3B;color:#6EE7B7}
+  .kpi-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+  .kpi{background:#16161B;border:1px solid var(--border);border-radius:12px;padding:12px}
+  .kpi b{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
+  .kpi span{font-size:19px;font-weight:900}
+  input, select{width:100%;background:#18181D;border:1px solid var(--border);color:#fff;padding:10px;border-radius:10px;margin-bottom:8px;font-size:14px}
+  .quick-amounts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <div class="brand"><span class="dot"></span> ANTALYA DISPATCH PRO</div>
+      <div class="clock" id="clock">--:--:--</div>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button onclick="resetIdleTimer()" title="Konum Değiştirdim">🔄 Hareket</button>
+      <button onclick="loadAll()">⚡</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('radar', this)">🎯 CANLI AĞ</div>
+    <div class="tab" onclick="switchTab('finance', this)">💰 KÂR & YAKIT</div>
+    <div class="tab" onclick="switchTab('intel', this)">🌧️ HAVA & AKIŞ</div>
+  </div>
+
+  <!-- SEKME 1: RADAR, HARİTA & CANLI SÜRÜCÜ AĞI -->
+  <div id="tab-radar" class="panel active">
+    <div class="hero">
+      <div class="badge-row">
+        <span class="badge" id="scoreBadge">SKOR: --/100</span>
+        <span class="idle-pill" id="idleBadge">⏱️ Bekleme: 15:00</span>
+      </div>
+      <h1 id="targetTitle">Hedef Hesaplanıyor...</h1>
+      <p id="targetDesc">Canlı GPS, hava ve saha ağı sinyalleri birleştiriliyor.</p>
+      <div class="meta">
+        <span id="gpsInfo">📍 GPS Bekleniyor</span>
+        <span id="costInfo">⛽ -- km • -- TL</span>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn-red" style="flex:1" onclick="openNav()">🧭 YANDEX İLE TAMPON CEBE GİT</button>
+        <button onclick="switchToBackup()">⏭️ Yedek</button>
+      </div>
+    </div>
+
+    <div id="map"></div>
+
+    <div class="net-actions">
+      <button class="btn-green" onclick="sendLiveSignal('DEMAND')">🔥 BURADA TALEP VAR</button>
+      <button class="btn-amber" onclick="sendLiveSignal('ALERT')">🚨 ÇEVİRME / UYARI</button>
+    </div>
+
+    <div class="card" id="liveFeedCard" style="display:none">
+      <div class="card-title"><span>📡 CANLI SAHA AĞI BİLDİRİMLERİ (SON 25 DK)</span></div>
+      <div id="liveFeedList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>📊 ŞEHİR İÇİ TALEP & NET KAZANÇ SIRALAMASI</span><span>Dokun & Yandex</span></div>
+      <div id="spotList"></div>
+    </div>
+  </div>
+
+  <!-- SEKME 2: KÂR & YAKIT MUHASEBESİ -->
+  <div id="tab-finance" class="panel">
+    <div class="kpi-grid">
+      <div class="kpi"><b>BUGÜN BRÜT HASILAT</b><span id="kpiGross" style="color:#6EE7B7">0 TL</span></div>
+      <div class="kpi"><b>GPS YAKIT GİDERİ</b><span id="kpiFuel" style="color:#F87171">0 TL</span></div>
+      <div class="kpi"><b>NET CEBE KALAN KÂR</b><span id="kpiNet" style="color:#fff">0 TL</span></div>
+      <div class="kpi"><b>YOLCULUK / KAT EDİLEN KM</b><span id="kpiTrips">0 / 0 km</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>➕ YENİ YOLCULUK GELİRİ EKLE</span></div>
+      <select id="tripZone">
+        <option value="MarkAntalya & Kazım Özalp">Bölge: MarkAntalya & Merkez</option>
+        <option value="TerraCity & Tekelioğlu Aksı">Bölge: TerraCity / Lara</option>
+        <option value="Kaleiçi / Üçkapılar & Işıklar">Bölge: Kaleiçi / Işıklar</option>
+        <option value="5M Migros & Beach Park Aksı">Bölge: 5M Migros / Konyaaltı Giriş</option>
+        <option value="Konyaaltı Kent Meydanı & Sahil">Bölge: Konyaaltı Sahil</option>
+        <option value="Antalya Eğitim ve Araştırma Hast.">Bölge: Eğitim Araştırma Hast.</option>
+        <option value="Mall of Antalya & Agora Çevresi">Bölge: Mall of Antalya / Agora</option>
+        <option value="Antalya Şehirlerarası Otogar">Bölge: Otogar</option>
+      </select>
+      <div class="quick-amounts">
+        <button onclick="quickTrip(150)">+150₺</button>
+        <button onclick="quickTrip(250)">+250₺</button>
+        <button onclick="quickTrip(400)">+400₺</button>
+        <button onclick="quickTrip(650)">+650₺</button>
+      </div>
+      <div style="display:flex;gap:8px">
+        <input id="tripAmt" type="number" placeholder="Tutar (TL)" style="margin:0">
+        <button class="btn-green" onclick="submitTrip()">Ekle</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>⚙️ ARAÇ YAKIT PARAMETRESİ (BMW 520d)</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div><div class="item-sub">Dizel Litre (TL)</div><input id="fuelPrice" type="number" value="90" onchange="loadAll()"></div>
+        <div><div class="item-sub">Tüketim (L/100km)</div><input id="fuelCons" type="number" value="8.0" step="0.1" onchange="loadAll()"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>🧾 BUGÜNKÜ KAYITLAR</span><button onclick="resetDay()" style="padding:3px 8px;font-size:11px">Sıfırla</button></div>
+      <div id="tripList"></div>
+    </div>
+  </div>
+
+  <!-- SEKME 3: HAVA DURUMU -->
+  <div id="tab-intel" class="panel">
+    <div class="card">
+      <div class="card-title"><span>🌧️ BÖLGESEL CANLI YAĞIŞ & SICAKLIK RADARI</span></div>
+      <div id="weatherGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
+    </div>
+  </div>
+
+<script>
+let userLat = 36.8841, userLon = 30.7056, lastTrackLat = null, lastTrackLon = null;
+let drivenKm = parseFloat(localStorage.getItem('drivenKm') || '0');
+let idleSeconds = 900;
+let targetLat = 36.8892, targetLon = 30.7068, backupTarget = null, currentBestName = 'MarkAntalya & Kazım Özalp';
+
+const map = L.map('map', {zoomControl:false}).setView([userLat, userLon], 13);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OSM'}).addTo(map);
+let mapLayers = L.layerGroup().addTo(map);
+let userMarker = L.circleMarker([userLat, userLon], {radius:8, color:'#38BDF8', fillColor:'#0284C7', fillOpacity:1, weight:2}).addTo(map);
+
+if ('wakeLock' in navigator) { navigator.wakeLock.request('screen').catch(()=>{}); }
+
+setInterval(() => {
+  document.getElementById('clock').innerText = new Date().toLocaleTimeString('tr-TR');
+  if (idleSeconds > 0) {
+    idleSeconds--;
+    const m = String(Math.floor(idleSeconds / 60)).padStart(2, '0');
+    const s = String(idleSeconds % 60).padStart(2, '0');
+    document.getElementById('idleBadge').innerText = `⏱️ Bekleme: ${m}:${s}`;
+  } else {
+    document.getElementById('idleBadge').innerText = '🚨 YER DEĞİŞTİR (15 DK DOLDU)';
+    document.getElementById('idleBadge').style.borderColor = '#EF4444';
+  }
+}, 1000);
+
+function resetIdleTimer() {
+  idleSeconds = 900;
+  document.getElementById('idleBadge').style.borderColor = '#3F3F46';
+}
+
+function switchTab(id, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-' + id).classList.add('active');
+  if (id === 'radar') setTimeout(() => map.invalidateSize(), 150);
+}
+
+function openNav(la, lo) {
+  const destLat = la || targetLat;
+  const destLon = lo || targetLon;
+  window.location.href = `yandexnavi://build_route_on_map?lat_to=${destLat}&lon_to=${destLon}`;
+  setTimeout(() => {
+    window.open(`https://yandex.com.tr/harita/?rtext=~${destLat},${destLon}&rtt=auto`, '_blank');
+  }, 800);
+}
+
+function switchToBackup() {
+  if (!backupTarget) return;
+  document.getElementById('scoreBadge').innerText = `YEDEK HEDEF • SKOR: ${backupTarget.score}/100`;
+  document.getElementById('targetTitle').innerText = backupTarget.name;
+  document.getElementById('costInfo').innerText = `⛽ ${backupTarget.dist_km} km • ~${backupTarget.fuel_cost_tl} TL`;
+  targetLat = backupTarget.buffer_lat;
+  targetLon = backupTarget.buffer_lon;
+  map.setView([targetLat, targetLon], 14);
+}
+
+function calcDist(la1, lo1, la2, lo2) {
+  const R = 6371, dLa = (la2-la1)*Math.PI/180, dLo = (lo2-lo1)*Math.PI/180;
+  const a = Math.sin(dLa/2)**2 + Math.cos(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.sin(dLo/2)**2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+async function sendLiveSignal(type) {
+  const note = type === 'DEMAND' ? 'Yolcu yoğunluğu bildirildi' : 'Dikkat / Kontrol noktası';
+  await fetch('/api/reports', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({report_type: type, zone_name: currentBestName, lat: userLat, lon: userLon, note: note})
+  });
+  loadAll();
+}
+
+async function loadAll() {
+  const fp = parseFloat(document.getElementById('fuelPrice').value || '90');
+  const fc = parseFloat(document.getElementById('fuelCons').value || '8.0');
+  const res = await fetch(`/api/live-radar?lat=${userLat}&lon=${userLon}&fuel_price=${fp}&consumption=${fc}`);
+  const data = await res.json();
+
+  const best = data.best_target;
+  backupTarget = data.backup_target;
+  currentBestName = best.name;
+  document.getElementById('scoreBadge').innerText = `EN YÜKSEK FIRSAT • SKOR: ${best.score}/100`;
+  document.getElementById('targetTitle').innerText = best.name;
+  document.getElementById('targetDesc').innerText = data.reason;
+  document.getElementById('costInfo').innerText = `⛽ ${best.dist_km} km • ~${best.fuel_cost_tl} TL`;
+  targetLat = best.buffer_lat;
+  targetLon = best.buffer_lon;
+
+  mapLayers.clearLayers();
+  data.all_spots.forEach((s, idx) => {
+    const color = s.score >= 85 ? '#EF4444' : (s.score >= 75 ? '#F59E0B' : '#10B981');
+    L.circle([s.lat, s.lon], {radius: 500, color: color, fillColor: color, fillOpacity: 0.25, weight: 1.5}).addTo(mapLayers);
+    L.circle([s.buffer_lat, s.buffer_lon], {radius: 170, color: '#10B981', fillColor: '#10B981', fillOpacity: 0.18, dashArray: '5,5', weight: 2})
+      .bindPopup(`<b>${idx+1}. ${s.name}</b><br>Tampon Bekleme Cebi<br>Skor: ${s.score}/100`).addTo(mapLayers);
+  });
+
+  // Canlı sürücü bildirimlerini haritaya ve listeye işle
+  const reps = data.active_reports || [];
+  const feedCard = document.getElementById('liveFeedCard');
+  if (reps.length > 0) {
+    feedCard.style.display = 'block';
+    document.getElementById('liveFeedList').innerHTML = reps.map(r => `
+      <div class="item" onclick="openNav(${r.lat}, ${r.lon})">
+        <div>
+          <div class="item-main">${r.type === 'DEMAND' ? '🔥 Canlı Talep Sinyali' : '🚨 Saha Uyarısı'} • ${r.zone}</div>
+          <div class="item-sub">${r.note} (${r.time})</div>
+        </div>
+        <span class="pill ${r.type === 'DEMAND' ? 'pill-ok' : 'pill-hot'}">CANLI</span>
+      </div>`).join('');
+    reps.forEach(r => {
+      L.circleMarker([r.lat, r.lon], {
+        radius: 9,
+        color: r.type === 'DEMAND' ? '#10B981' : '#EF4444',
+        fillColor: r.type === 'DEMAND' ? '#10B981' : '#EF4444',
+        fillOpacity: 0.85
+      }).bindPopup(`<b>${r.type === 'DEMAND' ? '🔥 Yolcu Yoğunluğu' : '🚨 Uyarı'}</b><br>${r.time}`).addTo(mapLayers);
+    });
+  } else {
+    feedCard.style.display = 'none';
+  }
+
+  document.getElementById('spotList').innerHTML = data.all_spots.map((s, idx) => `
+    <div class="item" onclick="openNav(${s.buffer_lat}, ${s.buffer_lon})">
+      <div>
+        <div class="item-main">${idx+1}. ${s.name} ${s.live_signals > 0 ? '🔥' : ''}</div>
+        <div class="item-sub">${s.area} • Tampon Cep: ${s.dist_km} km (~${s.fuel_cost_tl} TL)</div>
+      </div>
+      <span class="pill ${s.score >= 85 ? 'pill-hot' : 'pill-ok'}">${s.score} PUAN</span>
+    </div>`).join('');
+
+  const fuelSpent = (drivenKm * fc / 100.0) * fp;
+  const gross = data.finance.gross_tl;
+  const net = gross - fuelSpent;
+  document.getElementById('kpiGross').innerText = `${gross.toFixed(0)} TL`;
+  document.getElementById('kpiFuel').innerText = `${fuelSpent.toFixed(0)} TL`;
+  document.getElementById('kpiNet').innerText = `${net.toFixed(0)} TL`;
+  document.getElementById('kpiNet').style.color = net >= 0 ? '#6EE7B7' : '#F87171';
+  document.getElementById('kpiTrips').innerText = `${data.finance.trip_count} İş / ${drivenKm.toFixed(1)} km`;
+
+  document.getElementById('tripList').innerHTML = data.finance.recent_trips.length
+    ? data.finance.recent_trips.map(t => `<div class="item"><div><div class="item-main">+${t.amount} TL • ${t.zone}</div><div class="item-sub">Saat: ${t.time}</div></div><span class="pill pill-ok">KAYITLI</span></div>`).join('')
+    : '<div class="item-sub">Bugün henüz yolculuk girilmedi.</div>';
+
+  document.getElementById('weatherGrid').innerHTML = data.weather.map(w => `
+    <div class="item" style="background:#18181D;padding:10px;border-radius:10px;border:1px solid #27272A">
+      <div><div class="item-main">${w.region}</div><div class="item-sub">Yağış: %${w.prob}</div></div>
+      <span style="font-weight:800;color:${w.is_raining ? '#F87171' : '#fff'}">${w.temp}°C</span>
+    </div>`).join('');
+}
+
+async function quickTrip(amt) {
+  const zone = document.getElementById('tripZone').value;
+  await fetch('/api/trips', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({amount:amt, zone:zone})});
+  resetIdleTimer();
+  loadAll();
+}
+async function submitTrip() {
+  const amt = parseFloat(document.getElementById('tripAmt').value);
+  if (!amt) return;
+  document.getElementById('tripAmt').value = '';
+  await quickTrip(amt);
+}
+async function resetDay() {
+  drivenKm = 0; localStorage.setItem('drivenKm', '0');
+  await fetch('/api/trips/reset', {method:'DELETE'});
+  loadAll();
+}
+
+if (navigator.geolocation) {
+  navigator.geolocation.watchPosition(p => {
+    const nLat = p.coords.latitude, nLon = p.coords.longitude;
+    if (lastTrackLat !== null) {
+      const moved = calcDist(lastTrackLat, lastTrackLon, nLat, nLon);
+      if (moved > 0.03 && moved < 5) {
+        drivenKm += moved;
+        localStorage.setItem('drivenKm', drivenKm.toFixed(2));
+        if (moved > 0.15) resetIdleTimer();
+      }
+    }
+    lastTrackLat = nLat; lastTrackLon = nLon;
+    userLat = nLat; userLon = nLon;
+    userMarker.setLatLng([userLat, userLon]);
+    map.panTo([userLat, userLon]);
+    document.getElementById('gpsInfo').innerText = `📍 Canlı GPS (${drivenKm.toFixed(1)} km)`;
+  }, () => {
+    document.getElementById('gpsInfo').innerText = '📍 Muratpaşa Merkez';
+  }, {enableHighAccuracy: true});
+}
+
+loadAll();
+setInterval(loadAll, 60000);
+</script>
+</body>
+</html>
